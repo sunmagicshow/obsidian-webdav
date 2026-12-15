@@ -1,4 +1,4 @@
-import {Notice, Plugin, MarkdownPostProcessor, requestUrl, TAbstractFile, Menu} from 'obsidian';
+import {Notice, Plugin, MarkdownPostProcessor, Platform, requestUrl, TAbstractFile, Menu} from 'obsidian';
 import {WebDAVSettingTab} from './WebDAVSettingTab';
 import {WebDAVExplorerView} from './WebDAVExplorerView';
 import {i18n} from './i18n';
@@ -60,6 +60,13 @@ export default class WebDAVPlugin extends Plugin {
 
         // 遍历所有服务器，逐个检测
         for (const server of servers) {
+            if (Platform.isMobile) {
+                // Mobile requests use requestUrl, which intentionally bypasses CORS.
+                // Use authorized blob loading for protected images on mobile.
+                if (server.id) this.serverCorsMap.set(server.id, false);
+                continue;
+            }
+
             try {
                 const url = server.url;
                 if (!url || !server.id) continue;
@@ -160,7 +167,7 @@ export default class WebDAVPlugin extends Plugin {
                     if (node instanceof HTMLImageElement) {
                         void this.handleSmartImage(node);
                     }
-                    if (node instanceof HTMLElement) {
+                    if (node instanceof(HTMLElement)) {
                         node.querySelectorAll('img').forEach((img) => {
                             void this.handleSmartImage(img);
                         });
@@ -169,7 +176,7 @@ export default class WebDAVPlugin extends Plugin {
             }
         });
 
-        observer.observe(document.body, {childList: true, subtree: true});
+        observer.observe(activeDocument.body, {childList: true, subtree: true});
         this.register(() => observer.disconnect());
     }
 

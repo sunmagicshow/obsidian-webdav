@@ -28,6 +28,8 @@
 #### 🌐 CORS 配置
 💡 **建议配置**：为了获得最佳的实时文件预览体验，建议您的 WebDAV 服务器支持 CORS（跨域资源共享）。如果服务器不支持 CORS，插件会自动使用替代方案（授权+blob模式）来处理文件预览。
 
+📱 **移动端支持**：移动端的 WebDAV 文件操作使用 Obsidian 的网络接口，不要求服务器配置 CORS。受保护图片会通过授权请求加载。
+
 **推荐的 CORS 响应头配置**：
 - `Access-Control-Allow-Origin: *` 
 - `Access-Control-Allow-Methods: GET, PROPFIND, OPTIONS, PUT, DELETE`

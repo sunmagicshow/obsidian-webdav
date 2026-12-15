@@ -28,6 +28,8 @@ A WebDAV plugin for Obsidian that enables seamless file management through WebDA
 #### 🌐 CORS Configuration
 💡 **Recommended**: For the best real-time file preview experience, it is recommended that your WebDAV server supports CORS (Cross-Origin Resource Sharing). If your server does not support CORS, the plugin will automatically use an alternative approach (authorization + blob mode) to handle file previews.
 
+📱 **Mobile support**: WebDAV file operations on mobile use Obsidian's network API and do not require server-side CORS configuration. Protected images are loaded through authenticated requests.
+
 **Recommended CORS header configuration**:
 - `Access-Control-Allow-Origin: *` 
 - `Access-Control-Allow-Methods: GET, PROPFIND, OPTIONS, PUT, DELETE`

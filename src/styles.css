@@ -14,6 +14,8 @@
     overflow-y: auto;
     overflow-x: hidden;
     padding: 0 var(--size-4-2);
+    min-height: 100px;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 /* 头部区域 */
@@ -183,13 +185,29 @@
 }
 
 /* 拖拽上传样式 */
-.webdav-content {
-    min-height: 100px;
-    transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
 .webdav-content.webdav-drag-over {
     background-color: var(--background-modifier-hover);
     border: 2px dashed var(--interactive-accent);
     border-radius: var(--radius-s);
+}
+
+@media (max-width: 600px) {
+    .webdav-actions {
+        flex-wrap: wrap;
+    }
+
+    .webdav-actions .clickable-icon {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .webdav-breadcrumb {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+
+    .webdav-file-item {
+        min-height: 44px;
+    }
 }

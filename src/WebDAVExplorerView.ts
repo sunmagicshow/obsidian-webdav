@@ -251,12 +251,12 @@ export class WebDAVExplorerView extends View {
         if (!this.headerEl) return;
 
         this.headerEl.empty();
-        const actionsContainer = this.headerEl.createEl('div', {cls: 'webdav-actions'});
+        const actionsContainer = this.headerEl.createDiv({cls: 'webdav-actions'});
 
         this.buildActionButtons(actionsContainer);
 
         // 导航栏容器（放置home按钮和面包屑）
-        this.breadcrumbContainer = this.headerEl.createEl('div', {cls: 'webdav-actions'});
+        this.breadcrumbContainer = this.headerEl.createDiv({cls: 'webdav-actions'});
         this.buildNavigationBar();
     }
 
@@ -310,7 +310,7 @@ export class WebDAVExplorerView extends View {
             .buttonEl.addClass('clickable-icon');
 
         // 创建面包屑
-        this.breadcrumbContainer.createEl('div', {cls: 'webdav-breadcrumb'});
+        this.breadcrumbContainer.createDiv({cls: 'webdav-breadcrumb'});
         this.updateBreadcrumb();
     }
 
@@ -324,7 +324,7 @@ export class WebDAVExplorerView extends View {
         let breadcrumbEl = breadcrumbContainer.querySelector('.webdav-breadcrumb');
 
         if (!breadcrumbEl) {
-            breadcrumbEl = breadcrumbContainer.createEl('div', {cls: 'webdav-breadcrumb'});
+            breadcrumbEl = breadcrumbContainer.createDiv({cls: 'webdav-breadcrumb'});
         } else {
             breadcrumbEl.empty();
         }
@@ -340,7 +340,7 @@ export class WebDAVExplorerView extends View {
             setIcon(iconEl, 'chevron-right');
 
             // 再添加目录项
-            const item = breadcrumbEl.createEl('span', {cls: 'webdav-breadcrumb-item'});
+            const item = breadcrumbEl.createSpan({cls: 'webdav-breadcrumb-item'});
             const link = item.createEl('a', {text: part.name});
 
             if (part.isCurrent) {
@@ -359,7 +359,7 @@ export class WebDAVExplorerView extends View {
         this.contentEl?.empty();
         // 重新设置拖放事件，因为 empty() 会清除所有子元素和事件
         this.setupDragAndDropOnContent();
-        return this.contentEl!.createEl('div', {cls: 'webdav-file-list'});
+        return this.contentEl!.createDiv({cls: 'webdav-file-list'});
     }
 
     /**
@@ -531,7 +531,7 @@ export class WebDAVExplorerView extends View {
      * 渲染加载状态
      */
     private renderLoadingState(fileList: HTMLElement): void {
-        const loadingItem = fileList.createEl('div', {cls: 'webdav-loading-item'});
+        const loadingItem = fileList.createDiv({cls: 'webdav-loading-item'});
         const iconSpan = loadingItem.createSpan({cls: 'webdav-icon webdav-spin'});
         setIcon(iconSpan, 'loader');
         loadingItem.createSpan({cls: 'webdav-file-name', text: i18n.t.view.loading});
@@ -541,7 +541,7 @@ export class WebDAVExplorerView extends View {
      * 渲染空目录状态
      */
     private renderEmptyDirectory(fileList: HTMLElement): void {
-        const emptyItem = fileList.createEl('div', {cls: 'webdav-file-item-empty'});
+        const emptyItem = fileList.createDiv({cls: 'webdav-file-item-empty'});
         const iconSpan = emptyItem.createSpan({cls: 'webdav-icon'});
         setIcon(iconSpan, 'folder');
         emptyItem.createSpan({cls: 'webdav-file-name', text: i18n.t.view.emptyDir});
@@ -559,7 +559,7 @@ export class WebDAVExplorerView extends View {
      * 渲染单个文件项
      */
     private renderFileItem(fileList: HTMLElement, file: FileStat): void {
-        const item = fileList.createEl('div', {cls: 'webdav-file-item'});
+        const item = fileList.createDiv({cls: 'webdav-file-item'});
         const iconSpan = item.createSpan({cls: 'webdav-icon'});
         item.createSpan({cls: 'webdav-file-name', text: file.basename});
 
@@ -587,7 +587,7 @@ export class WebDAVExplorerView extends View {
      * 创建返回上级目录项
      */
     private createUpDirectoryItem(fileList: HTMLElement): void {
-        const upItem = fileList.createEl('div', {cls: 'webdav-file-item webdav-file-item-folder'});
+        const upItem = fileList.createDiv({cls: 'webdav-file-item webdav-file-item-folder'});
         const iconSpan = upItem.createSpan({cls: 'webdav-icon'});
         setIcon(iconSpan, 'folder-up');
 
@@ -1194,8 +1194,8 @@ export class WebDAVExplorerView extends View {
      * 设置拖拽结束清理
      */
     private setupDragEndCleanup(): void {
-        this.registerDomEvent(document, 'dragend', () => {
-            setTimeout(() => {
+        this.registerDomEvent(activeDocument, 'dragend', () => {
+            activeWindow.setTimeout(() => {
                 const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
                 if (markdownView?.editor) {
                     const editor = markdownView.editor;
@@ -1281,7 +1281,7 @@ export class WebDAVExplorerView extends View {
 
         for (let i = start; i <= end; i++) {
             const item = allItems[i];
-            if (item instanceof HTMLElement) {
+            if (item.instanceOf(HTMLElement)) {
                 const fileData = (item as HTMLElement & { fileData?: FileStat }).fileData;
                 if (fileData && !this.selectedItems.has(item)) {
                     this.addItemToSelection(item, fileData);

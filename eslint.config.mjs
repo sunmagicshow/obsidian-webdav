@@ -22,6 +22,8 @@ export default defineConfig([
                 activeWindow: "readonly",
             },
         },
-        rules: {}
+        rules: {
+            "obsidianmd/prefer-instanceof": "off"
+        }
     },
 ]);

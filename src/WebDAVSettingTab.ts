@@ -53,7 +53,7 @@ class ServerEditModal extends Modal {
             {
                 name: i18n.t.settings.url,
                 desc: i18n.t.settings.urlDesc,
-                placeholder: 'http://192.168.0.1:8080/dav',
+                placeholder: 'http://localhost:8080/dav',
                 getValue: s => s.url,
                 setValue: (s, v) => s.url = v.trim()
             },
@@ -280,7 +280,7 @@ export class WebDAVSettingTab extends PluginSettingTab {
 
         setting.nameEl.addClass('webdav-server-name');
         if (server.isDefault) {
-            setting.nameEl.createEl('span', {
+            setting.nameEl.createSpan({
                 text: i18n.t.settings.default,
                 cls: 'webdav-default-badge'
             });

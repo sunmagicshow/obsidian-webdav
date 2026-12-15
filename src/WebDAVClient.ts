@@ -1,7 +1,10 @@
 import {createClient, FileStat} from 'webdav';
 import {IWebDAVClient, WebDAVServer} from './types';
-import {SecretStorage} from 'obsidian';
+import {Platform, requestUrl, SecretStorage} from 'obsidian';
 import {i18n} from "./i18n";
+
+// Injected by build.mjs as a lazily evaluated desktop-only WebDAV bundle.
+declare const __createDesktopWebDAVClient: typeof createClient;
 
 /**
  * WebDAV 客户端实现类
@@ -11,6 +14,7 @@ export class WebDAVClient implements IWebDAVClient {
     /** WebDAV 客户端实例 */
     private client: ReturnType<typeof createClient> | null = null;
     private secretStorage: SecretStorage;
+    private mobileAuthorization: string | null = null;
 
     /**
      * 构造函数
@@ -34,8 +38,15 @@ export class WebDAVClient implements IWebDAVClient {
         const password = this.secretStorage.getSecret(secretId);
         if (!password) return false;
         try {
+            if (Platform.isMobile) {
+                this.mobileAuthorization = this.createBasicAuthorization(username, password);
+                await this.getDirectoryContents('/');
+                return true;
+            }
+
             // 创建 WebDAV 客户端实例
-            this.client = createClient(url, {username, password,});
+            const clientFactory = Platform.isMobile ? createClient : __createDesktopWebDAVClient;
+            this.client = clientFactory(url, {username, password,});
 
             // 测试连接：尝试获取根目录内容
             await this.client.getDirectoryContents('/');
@@ -43,6 +54,7 @@ export class WebDAVClient implements IWebDAVClient {
         } catch {
             // 连接失败，重置客户端实例
             this.client = null;
+            this.mobileAuthorization = null;
             return false;
         }
     }
@@ -54,6 +66,14 @@ export class WebDAVClient implements IWebDAVClient {
      * @throws 当客户端未初始化时抛出错误
      */
     async getDirectoryContents(path: string): Promise<FileStat[]> {
+        if (Platform.isMobile) {
+            const response = await this.mobileRequest(path, 'PROPFIND', {
+                Depth: '1',
+                'Content-Type': 'application/xml; charset=utf-8',
+            }, '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/><d:getcontenttype/></d:prop></d:propfind>');
+            return this.parseMobileDirectoryResponse(response.text, path);
+        }
+
         if (!this.client) {
             throw new Error(i18n.t.webdavClient.webdavClientNotInitialized);
         }
@@ -79,7 +99,6 @@ export class WebDAVClient implements IWebDAVClient {
             // 如果有大小，且被标记为目录，强制修改为文件类型
             // 注意：不根据扩展名判断，因为目录也可能包含点号
             if (hasSize && isDirectory) {
-                console.log('Fixing file type:', file.basename, 'from', file.type, 'to', 'file', 'size:', file.size);
                 return {
                     ...file,
                     type: 'file' as const
@@ -98,6 +117,11 @@ export class WebDAVClient implements IWebDAVClient {
      * @throws 当客户端未初始化或获取文件内容失败时抛出错误
      */
     async getFileContents(filePath: string): Promise<ArrayBuffer> {
+        if (Platform.isMobile) {
+            const response = await this.mobileRequest(filePath, 'GET');
+            return response.arrayBuffer;
+        }
+
         if (!this.client) {
             throw new Error(i18n.t.webdavClient.webdavClientNotInitialized);
         }
@@ -114,6 +138,11 @@ export class WebDAVClient implements IWebDAVClient {
      * 删除远程文件或目录（WebDAV DELETE）
      */
     async deleteFile(remotePath: string): Promise<void> {
+        if (Platform.isMobile) {
+            await this.mobileRequest(remotePath, 'DELETE');
+            return;
+        }
+
         if (!this.client) {
             throw new Error(i18n.t.webdavClient.webdavClientNotInitialized);
         }
@@ -124,6 +153,11 @@ export class WebDAVClient implements IWebDAVClient {
      * 上传文件到WebDAV服务器
      */
     async uploadFile(remotePath: string, content: ArrayBuffer): Promise<void> {
+        if (Platform.isMobile) {
+            await this.mobileRequest(remotePath, 'PUT', {'Content-Type': 'application/octet-stream'}, content);
+            return;
+        }
+
         if (!this.client) {
             throw new Error(i18n.t.webdavClient.webdavClientNotInitialized);
         }
@@ -134,6 +168,18 @@ export class WebDAVClient implements IWebDAVClient {
      * 检查WebDAV写入权限
      */
     async checkWritePermission(path: string = '/'): Promise<boolean> {
+        if (Platform.isMobile) {
+            const testFileName = `.webdav_write_test_${Date.now()}`;
+            const testPath = path === '/' ? `/${testFileName}` : `${path}/${testFileName}`;
+            try {
+                await this.uploadFile(testPath, new ArrayBuffer(1));
+                await this.deleteFile(testPath);
+                return true;
+            } catch {
+                return false;
+            }
+        }
+
         if (!this.client) {
             return false;
         }
@@ -154,6 +200,11 @@ export class WebDAVClient implements IWebDAVClient {
      * 创建远程目录
      */
     async createDirectory(remotePath: string): Promise<void> {
+        if (Platform.isMobile) {
+            await this.mobileRequest(remotePath, 'MKCOL');
+            return;
+        }
+
         if (!this.client) {
             throw new Error(i18n.t.webdavClient.webdavClientNotInitialized);
         }
@@ -164,9 +215,117 @@ export class WebDAVClient implements IWebDAVClient {
      * 重命名远程文件或目录
      */
     async renameFile(oldPath: string, newPath: string): Promise<void> {
+        if (Platform.isMobile) {
+            await this.mobileRequest(oldPath, 'MOVE', {
+                Destination: this.getMobileUrl(newPath),
+                Overwrite: 'T',
+            });
+            return;
+        }
+
         if (!this.client) {
             throw new Error(i18n.t.webdavClient.webdavClientNotInitialized);
         }
         await this.client.moveFile(oldPath, newPath);
+    }
+
+    private createBasicAuthorization(username: string, password: string): string {
+        const bytes = new TextEncoder().encode(`${username}:${password}`);
+        let binary = '';
+        bytes.forEach(byte => binary += String.fromCharCode(byte));
+        return `Basic ${btoa(binary)}`;
+    }
+
+    private async mobileRequest(
+        remotePath: string,
+        method: string,
+        headers: Record<string, string> = {},
+        body?: string | ArrayBuffer,
+    ) {
+        if (!this.mobileAuthorization) {
+            throw new Error(i18n.t.webdavClient.webdavClientNotInitialized);
+        }
+
+        const response = await requestUrl({
+            url: this.getMobileUrl(remotePath),
+            method,
+            headers: {Authorization: this.mobileAuthorization, ...headers},
+            body,
+            throw: false,
+        });
+
+        if (response.status >= 400) {
+            throw new Error(`WebDAV ${method} failed: HTTP ${response.status}`);
+        }
+        return response;
+    }
+
+    private getMobileUrl(remotePath: string): string {
+        const url = new URL(this.server.url);
+        const basePath = url.pathname.replace(/\/+$/, '');
+        const normalizedPath = remotePath.startsWith('/') ? remotePath : `/${remotePath}`;
+        const encodedPath = normalizedPath.split('/').map((part, index) =>
+            index === 0 ? '' : encodeURIComponent(part)
+        ).join('/');
+        url.pathname = `${basePath}${encodedPath}` || '/';
+        return url.toString();
+    }
+
+    private parseMobileDirectoryResponse(xml: string, requestedPath: string): FileStat[] {
+        const document = new DOMParser().parseFromString(xml, 'application/xml');
+        if (document.querySelector('parsererror')) {
+            throw new Error('WebDAV returned invalid directory XML');
+        }
+
+        const baseUrl = new URL(this.server.url);
+        const basePath = baseUrl.pathname.replace(/\/+$/, '');
+        const requestedPathname = new URL(this.getMobileUrl(requestedPath)).pathname
+            .slice(basePath.length).split('/').map(part => {
+                try {
+                    return decodeURIComponent(part);
+                } catch {
+                    return part;
+                }
+            }).join('/').replace(/\/$/, '') || '/';
+        const responseNodes = Array.from(document.getElementsByTagNameNS('DAV:', 'response'));
+
+        return responseNodes.flatMap((responseNode): FileStat[] => {
+            const href = responseNode.getElementsByTagNameNS('DAV:', 'href')[0]?.textContent?.trim();
+            if (!href) return [];
+
+            const itemUrl = new URL(href, baseUrl);
+            let itemPath = itemUrl.pathname;
+            if (basePath && (itemPath === basePath || itemPath.startsWith(`${basePath}/`))) {
+                itemPath = itemPath.slice(basePath.length) || '/';
+            }
+
+            const decodedPath = itemPath.split('/').map(part => {
+                try {
+                    return decodeURIComponent(part);
+                } catch {
+                    return part;
+                }
+            }).join('/').replace(/\/{2,}/g, '/');
+            if (decodedPath.replace(/\/$/, '') === requestedPathname) return [];
+
+            const prop = responseNode.getElementsByTagNameNS('DAV:', 'prop')[0];
+            if (!prop) return [];
+            const textOf = (name: string): string =>
+                prop.getElementsByTagNameNS('DAV:', name)[0]?.textContent?.trim() ?? '';
+            const resourceType = prop.getElementsByTagNameNS('DAV:', 'resourcetype')[0];
+            const isDirectory = !!resourceType?.getElementsByTagNameNS('DAV:', 'collection').length;
+            const basename = decodedPath.replace(/\/$/, '').split('/').pop() ?? '';
+            if (!basename) return [];
+
+            return [{
+                filename: decodedPath,
+                basename,
+                lastmod: textOf('getlastmodified'),
+                size: Number(textOf('getcontentlength')) || 0,
+                type: isDirectory ? 'directory' : 'file',
+                etag: textOf('getetag') || null,
+                mime: textOf('getcontenttype') || undefined,
+            }];
+        });
     }
 }

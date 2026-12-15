@@ -10,7 +10,8 @@ jobs:
         runs-on: ubuntu-latest
         permissions:
             contents: write
-
+            id-token: write
+            attestations: write
         steps:
             -   name: Checkout
                 uses: actions/checkout@v6
@@ -33,6 +34,21 @@ jobs:
 
             -   name: Build
                 run: pnpm run build
+
+            -   name: Attest main.js
+                uses: actions/attest@v4
+                with:
+                    subject-path: dist/main.js
+
+            -   name: Attest styles.css
+                uses: actions/attest@v4
+                with:
+                    subject-path: dist/styles.css
+
+            -   name: Attest manifest.json
+                uses: actions/attest@v4
+                with:
+                    subject-path: dist/manifest.json
 
             -   name: Release
                 env:
