@@ -197,8 +197,8 @@ export class WebDAVExplorerView extends View {
      * 构建视图布局
      */
     private buildLayout(): void {
-        this.headerEl = this.containerEl.createEl('div', {cls: 'webdav-header'});
-        this.contentEl = this.containerEl.createEl('div', {cls: 'webdav-content'});
+        this.headerEl = this.containerEl.createDiv({cls: 'webdav-header'});
+        this.contentEl = this.containerEl.createDiv({cls: 'webdav-content'});
         this.setupDragAndDropOnContent();
         this.buildHeaderContent();
     }
@@ -290,7 +290,7 @@ export class WebDAVExplorerView extends View {
         });
 
         this.sortButton = container.lastElementChild as HTMLElement;
-        this.sortIconEl = this.sortButton.querySelector('.svg-icon') as HTMLElement;
+        this.sortIconEl = this.sortButton.querySelector('.svg-icon');
         this.updateSortIcon();
     }
 
@@ -875,7 +875,7 @@ export class WebDAVExplorerView extends View {
                 text: i18n.t.contextMenu.downloadConflictMessage.replace('{name}', itemName)
             });
             const buttonContainer = modal.contentEl.createDiv({cls: 'webdav-modal-button-container'});
-            new ButtonComponent(buttonContainer).setButtonText(i18n.t.contextMenu.overwrite).setWarning().onClick(() => {
+            new ButtonComponent(buttonContainer).setButtonText(i18n.t.contextMenu.overwrite).setDestructive().onClick(() => {
                 modal.close();
                 resolve('overwrite');
             });
@@ -980,7 +980,7 @@ export class WebDAVExplorerView extends View {
                 text: i18n.t.contextMenu.uploadConflictMessage.replace('{name}', itemName)
             });
             const buttonContainer = modal.contentEl.createDiv({cls: 'webdav-modal-button-container'});
-            new ButtonComponent(buttonContainer).setButtonText(i18n.t.contextMenu.overwriteUpload).setWarning().onClick(() => {
+            new ButtonComponent(buttonContainer).setButtonText(i18n.t.contextMenu.overwriteUpload).setDestructive().onClick(() => {
                 modal.close();
                 resolve('overwrite');
             });
@@ -1097,7 +1097,7 @@ export class WebDAVExplorerView extends View {
                     : i18n.t.contextMenu.confirmDeleteMultiple.replace('{count}', fileArray.length.toString())
             });
             const buttonContainer = modal.contentEl.createDiv({cls: 'webdav-modal-button-container'});
-            new ButtonComponent(buttonContainer).setButtonText(i18n.t.settings.confirm).setWarning().onClick(() => {
+            new ButtonComponent(buttonContainer).setButtonText(i18n.t.settings.confirm).setDestructive().onClick(() => {
                 modal.close();
                 resolve(true);
             });
@@ -1195,7 +1195,7 @@ export class WebDAVExplorerView extends View {
      */
     private setupDragEndCleanup(): void {
         this.registerDomEvent(activeDocument, 'dragend', () => {
-            activeWindow.setTimeout(() => {
+            window.setTimeout(() => {
                 const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
                 if (markdownView?.editor) {
                     const editor = markdownView.editor;
@@ -1281,7 +1281,7 @@ export class WebDAVExplorerView extends View {
 
         for (let i = start; i <= end; i++) {
             const item = allItems[i];
-            if (item.instanceOf(HTMLElement)) {
+            if (item instanceof HTMLElement) {
                 const fileData = (item as HTMLElement & { fileData?: FileStat }).fileData;
                 if (fileData && !this.selectedItems.has(item)) {
                     this.addItemToSelection(item, fileData);

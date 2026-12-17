@@ -167,7 +167,7 @@ export default class WebDAVPlugin extends Plugin {
                     if (node instanceof HTMLImageElement) {
                         void this.handleSmartImage(node);
                     }
-                    if (node instanceof(HTMLElement)) {
+                    if (node instanceof HTMLElement) {
                         node.querySelectorAll('img').forEach((img) => {
                             void this.handleSmartImage(img);
                         });
@@ -267,7 +267,8 @@ export default class WebDAVPlugin extends Plugin {
     getCurrentServer(): WebDAVServer | null {
         const {servers, currentServerId, currentServerName} = this.settings;
         if (currentServerId) {
-            return servers.find(s => s.id === currentServerId) ?? null;
+            const serverById = servers.find(s => s.id === currentServerId);
+            if (serverById) return serverById;
         }
         return servers.find(s => s.name === currentServerName) ?? servers[0] ?? null;
     }
@@ -291,11 +292,15 @@ export default class WebDAVPlugin extends Plugin {
             return;
         }
 
+        this.settings.currentServerId = defaultServer.id;
         this.settings.currentServerName = defaultServer.name;
         await this.saveData(this.settings);
 
-        let existingLeaf = workspace.getLeavesOfType(VIEW_TYPE_WEBDAV_EXPLORER)[0];
+        const existingLeaf = workspace.getLeavesOfType(VIEW_TYPE_WEBDAV_EXPLORER)[0];
         if (existingLeaf) {
+            if (existingLeaf.view instanceof WebDAVExplorerView) {
+                existingLeaf.view.onServerChanged();
+            }
             await workspace.revealLeaf(existingLeaf);
             return;
         }

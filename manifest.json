@@ -2,8 +2,8 @@
   "id": "webdav-explorer",
   "name": "WebDAV Explorer",
   "version": "1.0.6",
-  "description": "WebDAV Explorer: Connect to WebDAV server, preview files directly in web view, and generate links through simple drag-and-drop.",
+  "description": "Connect to WebDAV server, preview files directly in web view, and generate links through simple drag-and-drop.",
   "author": "蓝星晓夜",
-  "minAppVersion": "1.11.4",
+  "minAppVersion": "1.13.0",
   "isDesktopOnly": false
 }

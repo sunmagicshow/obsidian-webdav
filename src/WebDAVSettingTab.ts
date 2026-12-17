@@ -1,4 +1,4 @@
-import {App, PluginSettingTab, Setting, Notice, Modal, ButtonComponent} from 'obsidian';
+import {App, PluginSettingTab, Setting, Notice, Modal, ButtonComponent, SettingDefinitionItem} from 'obsidian';
 import WebDAVPlugin from './main';
 import {WebDAVServer} from './types';
 import {i18n} from "./i18n";
@@ -207,24 +207,53 @@ export class WebDAVSettingTab extends PluginSettingTab {
         this.plugin = plugin;
     }
 
-    // 渲染设置面板主界面
-    display(): void {
-        const {containerEl} = this;
-        containerEl.empty();
-        this.renderDefaultServerSection();
-        this.renderServersLists();
+    // Obsidian 1.13+ 声明式设置定义
+    getSettingDefinitions(): SettingDefinitionItem[] {
+        const {servers} = this.plugin.settings;
+
+        if (servers.length === 0) {
+            return [{
+                name: i18n.t.settings.noServersAvailable,
+                render: (setting) => {
+                    setting.settingEl.empty();
+                    this.renderNoServersMessage(setting.settingEl);
+                },
+            }];
+        }
+
+        return [
+            {
+                name: i18n.t.settings.defaultServer,
+                desc: i18n.t.settings.defaultServerDesc,
+                id: 'default-server',
+                render: (setting) => {
+                    this.configureDefaultServerSetting(setting);
+                },
+            },
+            {
+                type: 'group',
+                cls: 'webdav-servers-container',
+                items: servers.map(server => ({
+                    name: server.name,
+                    desc: server.url,
+                    id: `server-${server.id}`,
+                    render: (setting) => {
+                        this.configureServerSetting(setting, server);
+                    },
+                })),
+            },
+        ];
     }
 
     // ==================== 主要区域渲染方法 ====================
 
     // 渲染默认服务器设置区域
-    private renderDefaultServerSection(): void {
+    private configureDefaultServerSetting(setting: Setting): void {
         const {servers} = this.plugin.settings;
-        if (servers.length === 0) return;
-
         const defaultServer = servers.find(s => s.isDefault) || servers[0];
+        if (!defaultServer) return;
 
-        new Setting(this.containerEl)
+        setting
             .setName(i18n.t.settings.defaultServer)
             .setDesc(i18n.t.settings.defaultServerDesc)
             .addDropdown(dropdown =>
@@ -240,23 +269,6 @@ export class WebDAVSettingTab extends PluginSettingTab {
                     .onClick(() => this.handleAddServer())
                     .buttonEl.addClass('clickable-icon')
             );
-
-        this.containerEl.createEl('hr');
-    }
-
-    // 渲染服务器列表区域
-    private renderServersLists(): void {
-        const serversContainer = this.containerEl.createDiv({cls: 'webdav-servers-container'});
-        const {servers} = this.plugin.settings;
-
-        if (servers.length === 0) {
-            this.renderNoServersMessage(serversContainer);
-            return;
-        }
-
-        servers.forEach((server) => {
-            this.renderServersList(server, serversContainer);
-        });
     }
 
     // 渲染无服务器时的提示信息
@@ -273,8 +285,8 @@ export class WebDAVSettingTab extends PluginSettingTab {
     }
 
     // ==================== 服务器列表渲染 ====================
-    private renderServersList(server: WebDAVServer, container: HTMLElement): void {
-        const setting = new Setting(container)
+    private configureServerSetting(setting: Setting, server: WebDAVServer): void {
+        setting
             .setName(server.name)
             .setDesc(server.url);
 
@@ -287,8 +299,7 @@ export class WebDAVSettingTab extends PluginSettingTab {
         }
 
         // 在服务器名称下面添加服务器地址
-        const subtitleEl = setting.descEl;
-        subtitleEl.setText(server.url);
+        setting.descEl.setText(server.url);
 
         new ButtonComponent(setting.controlEl)
             .setIcon('settings')
@@ -449,7 +460,7 @@ export class WebDAVSettingTab extends PluginSettingTab {
             modal.titleEl.setText(i18n.t.settings.confirmDelete);
             modal.contentEl.createEl('p', {text: i18n.t.settings.confirmDeleteMessage.replace('{name}', serverName)});
             const buttonContainer = modal.contentEl.createDiv({cls: 'webdav-modal-button-container'});
-            new ButtonComponent(buttonContainer).setButtonText(i18n.t.settings.confirm).setWarning().onClick(() => {
+            new ButtonComponent(buttonContainer).setButtonText(i18n.t.settings.confirm).setDestructive().onClick(() => {
                 modal.close();
                 resolve(true);
             });
@@ -491,6 +502,6 @@ export class WebDAVSettingTab extends PluginSettingTab {
 
     private async saveSettingsAndRefresh(): Promise<void> {
         await this.plugin.saveData(this.plugin.settings);
-        this.display();
+        this.update();
     }
 }

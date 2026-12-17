@@ -78,12 +78,12 @@
     text-decoration: none;
 }
 
-.webdav-breadcrumb-current a,
-.webdav-breadcrumb-current {
-    color: var(--text-normal) !important;
+.webdav-breadcrumb.webdav-breadcrumb-current a,
+.webdav-breadcrumb .webdav-breadcrumb-current {
+    color: var(--text-normal);
     font-weight: var(--font-medium);
-    cursor: default !important;
-    background: none !important;
+    cursor: default;
+    background: none;
 }
 
 /* 文件列表容器 */
@@ -180,8 +180,9 @@
     color: white;
 }
 
-.webdav-text-field, .webdav-keychain-dropdown {
-    width: 200px !important;
+.webdav-settings .webdav-text-field,
+.webdav-settings .webdav-keychain-dropdown {
+    width: 200px;
 }
 
 /* 拖拽上传样式 */
