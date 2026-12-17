@@ -164,10 +164,10 @@ export default class WebDAVPlugin extends Plugin {
         const observer = new MutationObserver((mutations) => {
             for (const m of mutations) {
                 m.addedNodes.forEach((node) => {
-                    if (node instanceof HTMLImageElement) {
+                    if (node.instanceOf(HTMLImageElement)) {
                         void this.handleSmartImage(node);
                     }
-                    if (node instanceof HTMLElement) {
+                    if (node.instanceOf(HTMLElement)) {
                         node.querySelectorAll('img').forEach((img) => {
                             void this.handleSmartImage(img);
                         });

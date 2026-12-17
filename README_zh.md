@@ -38,3 +38,6 @@
 
 ### 🎮 使用演示
 ![demo.gif](asset/demo.gif)
+
+### 🤝 参与贡献
+欢迎参与贡献！请阅读 [CONTRIBUTING_zh.md](CONTRIBUTING_zh.md) 了解开发环境搭建、编码规范以及如何提交 Pull Request。

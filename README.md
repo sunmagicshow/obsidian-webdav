@@ -38,3 +38,6 @@ A WebDAV plugin for Obsidian that enables seamless file management through WebDA
 
 ### 🎮 Usage Demo
 ![demo.gif](asset/demo.gif)
+
+### 🤝 Contributing
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, coding guidelines, and how to submit a pull request.

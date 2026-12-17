@@ -221,9 +221,12 @@ export class WebDAVFileService {
     private fallbackDownload(blob: Blob, filename: string): void {
         const doc = activeDocument;
         const url = URL.createObjectURL(blob);
-        const a = doc.createElement('a');
-        a.href = url;
-        a.download = filename;
+        const a = doc.createEl('a', {
+            href: url,
+            attr: {
+                download: filename,
+            },
+        });
         doc.body.appendChild(a);
         a.click();
         doc.body.removeChild(a);

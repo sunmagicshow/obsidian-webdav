@@ -1434,7 +1434,7 @@ export class WebDAVExplorerView extends View {
 
         for (let i = start; i <= end; i++) {
             const item = allItems[i];
-            if (item instanceof HTMLElement) {
+            if (item.instanceOf(HTMLElement)) {
                 const fileData = (item as HTMLElement & { fileData?: FileStat }).fileData;
                 if (fileData && !this.selectedItems.has(item)) {
                     this.addItemToSelection(item, fileData);

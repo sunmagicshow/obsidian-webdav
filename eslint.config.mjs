@@ -23,7 +23,15 @@ export default defineConfig([
             },
         },
         rules: {
-            "obsidianmd/prefer-instanceof": "off"
+            // minAppVersion is 1.13.0: Node#instanceOf is still required for
+            // cross-window checks there, even though it is deprecated in 1.16+.
+            "@typescript-eslint/no-deprecated": ["warn", {
+                allow: [
+                    {from: "lib", name: "caretRangeFromPoint"},
+                    {from: "package", package: "obsidian", name: "instanceOf"},
+                    {from: "file", name: "instanceOf"}
+                ]
+            }]
         }
     },
 ]);
