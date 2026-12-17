@@ -24,6 +24,21 @@ export interface WebDAVSettings {
     currentServerId: string;
 }
 
+// 从操作系统拖入的文件或文件夹
+export interface ExternalUploadFile {
+    kind: 'file';
+    name: string;
+    file: File;
+}
+
+export interface ExternalUploadFolder {
+    kind: 'folder';
+    name: string;
+    children: ExternalUploadItem[];
+}
+
+export type ExternalUploadItem = ExternalUploadFile | ExternalUploadFolder;
+
 // 定义WebDAV插件的默认设置
 export const DEFAULT_SETTINGS: WebDAVSettings = {
     servers: [],

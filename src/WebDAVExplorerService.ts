@@ -1,5 +1,5 @@
 import {FileStat} from 'webdav';
-import {WebDAVServer} from './types';
+import {ExternalUploadItem, WebDAVServer} from './types';
 import {WebDAVClient} from './WebDAVClient';
 import {WebDAVFileService} from './WebDAVFileService';
 import {i18n} from "./i18n";
@@ -437,6 +437,71 @@ export class WebDAVExplorerService {
         }
 
         // 刷新当前目录
+        await this.listDirectory(currentPath);
+    }
+
+    /**
+     * 确保客户端已初始化
+     */
+    async ensureInitialized(): Promise<boolean> {
+        if (this.client) return true;
+        return await this.initializeClient();
+    }
+
+    /**
+     * 上传操作系统拖入的文件/文件夹到当前WebDAV目录
+     */
+    async uploadExternalItems(
+        items: ExternalUploadItem[],
+        mode: 'overwrite' | 'rename'
+    ): Promise<void> {
+        if (!this.client || !this.currentServer) {
+            this.onNotice(i18n.t.contextMenu.connectionError, true);
+            return;
+        }
+
+        const hasPermission = await this.checkWritePermission();
+        if (!hasPermission) {
+            new Notice(`❌ ${i18n.t.contextMenu.noWritePermission}`, 5000);
+            return;
+        }
+
+        const currentPath = this.currentPath;
+        let successCount = 0;
+
+        for (const item of items) {
+            try {
+                if (item.kind === 'file') {
+                    const uploadingNotice = new Notice(`⬆️ ${i18n.t.contextMenu.uploading}: ${item.name}`, 0);
+                    try {
+                        await this.fileService.uploadExternalFile(
+                            item.file,
+                            `${currentPath}/${item.name}`,
+                            this.client,
+                            mode
+                        );
+                        successCount++;
+                    } finally {
+                        uploadingNotice.hide();
+                    }
+                } else {
+                    const uploadingNotice = new Notice(`⬆️ ${i18n.t.contextMenu.uploading}: ${item.name}/...`, 0);
+                    try {
+                        await this.fileService.uploadExternalFolder(item, currentPath, this.client, mode);
+                        successCount++;
+                    } finally {
+                        uploadingNotice.hide();
+                    }
+                }
+            } catch {
+                this.onNotice(`${i18n.t.contextMenu.uploadFailed}: ${item.name}`, true);
+            }
+        }
+
+        if (successCount > 0) {
+            this.onNotice(i18n.t.contextMenu.uploadSuccess, false);
+        }
+
         await this.listDirectory(currentPath);
     }
 

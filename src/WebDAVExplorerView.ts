@@ -14,7 +14,7 @@ import {
 } from 'obsidian';
 import {FileStat} from 'webdav';
 import WebDAVPlugin from './main';
-import {VIEW_TYPE_WEBDAV_EXPLORER} from './types';
+import {ExternalUploadItem, VIEW_TYPE_WEBDAV_EXPLORER} from './types';
 import {WebDAVFileService} from './WebDAVFileService';
 import {WebDAVExplorerService} from './WebDAVExplorerService';
 import {i18n} from "./i18n";
@@ -394,122 +394,278 @@ export class WebDAVExplorerView extends View {
         const targetEl = evt.currentTarget as HTMLElement;
         targetEl.removeClass('webdav-drag-over');
 
-        // 尝试从 dataTransfer 获取文件路径
-        let filesData = evt.dataTransfer?.getData('text/plain');
+        const dataTransfer = evt.dataTransfer;
+        const hasExternalFiles = (dataTransfer?.files?.length ?? 0) > 0
+            || Array.from(dataTransfer?.types ?? []).includes('Files');
 
-        // 如果没有获取到，尝试从 files 获取
-        if (!filesData && evt.dataTransfer?.files && evt.dataTransfer.files.length > 0) {
-            // 处理系统文件拖拽
-            this.showNotice(i18n.t.view.dragFromLeft, true);
+        // 操作系统外部拖入的文件/文件夹
+        if (hasExternalFiles) {
+            await this.handleExternalDrop(dataTransfer!);
             return;
         }
 
-        if (!filesData) {
-            return;
+        // 读取多种拖拽数据格式：
+        // - obsidian/file：Notebook Navigator 文件夹、Obsidian 内部拖拽（单个路径）
+        // - obsidian/files：Obsidian 多选文件（JSON 路径数组）
+        // - text/plain / text/uri-list：obsidian://open URI 或路径
+        const rawPaths: string[] = [];
+        const addRawPaths = (values: string[]): void => {
+            for (const value of values) {
+                const trimmed = value.trim();
+                if (trimmed && !rawPaths.includes(trimmed)) rawPaths.push(trimmed);
+            }
+        };
+
+        const singleObsidianPath = dataTransfer?.getData('obsidian/file') ?? '';
+        if (singleObsidianPath.trim()) {
+            addRawPaths([singleObsidianPath]);
         }
 
-        // 解析文件路径（Obsidian 拖拽时会传递 obsidian:// URI）
-        const paths = filesData.split('\n').filter(p => p.trim());
-        if (paths.length === 0) {
-            return;
+        const multipleObsidianPaths = dataTransfer?.getData('obsidian/files') ?? '';
+        if (multipleObsidianPaths.trim()) {
+            try {
+                const parsed: unknown = JSON.parse(multipleObsidianPaths);
+                if (Array.isArray(parsed)) {
+                    addRawPaths(parsed.filter((value): value is string => typeof value === 'string'));
+                }
+            } catch {
+                // 忽略无法解析的多选数据
+            }
         }
 
-        // 只允许拖拽单个文件或文件夹
-        if (paths.length !== 1) {
-            this.showNotice('只能选择单个文件或文件夹', true);
-            return;
-        }
+        const textPlain = dataTransfer?.getData('text/plain') ?? '';
+        addRawPaths(textPlain.split(/\r?\n/));
 
-        // 获取对应的 TAbstractFile 对象
-        const items: TAbstractFile[] = [];
+        const uriList = dataTransfer?.getData('text/uri-list') ?? '';
+        addRawPaths(uriList.split(/\r?\n/).filter(p => !p.trim().startsWith('#')));
+
         try {
-            for (const path of paths) {
-                const trimmedPath = path.trim();
-
-                // 解析 obsidian:// URI
-                let filePath = trimmedPath;
-                if (trimmedPath.startsWith('obsidian://')) {
-                    try {
-                        const url = new URL(trimmedPath);
-                        const fileParam = url.searchParams.get('file');
-                        if (fileParam) {
-                            filePath = decodeURIComponent(fileParam);
-                        }
-                    } catch {
-                        // 忽略解析错误
-                    }
-                }
-
-                // 尝试获取文件或文件夹对象
-                let file: TAbstractFile | null = null;
-
-                // 1. 首先尝试直接路径匹配（最准确）
-                file = this.app.vault.getAbstractFileByPath(filePath);
-                
-                // 1.1 如果没找到，尝试添加.md扩展名后匹配（处理Obsidian中md文件的特殊性）
-                if (!file && !filePath.includes('.')) {
-                    file = this.app.vault.getAbstractFileByPath(filePath + '.md');
-                }
-
-                // 2. 如果没找到，尝试遍历所有文件和文件夹进行精确匹配
-                if (!file) {
-                    const allFiles = this.app.vault.getFiles();
-                    const allFolders = this.app.vault.getAllFolders();
-
-                    // 尝试精确匹配路径
-                    file = allFiles.find(f => f.path === filePath) ||
-                        allFolders.find(f => f.path === filePath) ||
-                        // 尝试匹配带.md扩展名的文件路径
-                        allFiles.find(f => f.path === filePath + '.md') ||
-                        null;
-                }
-
-                // 3. 如果没找到，尝试匹配文件名（用于处理没有路径的情况）
-                if (!file) {
-                    const allFiles = this.app.vault.getFiles();
-                    const allFolders = this.app.vault.getAllFolders();
-
-                    // 优先匹配文件夹，再匹配文件
-                    file = allFolders.find(f => f.name === filePath) ||
-                        allFiles.find(f => f.name === filePath) ||
-                        // 尝试匹配带.md扩展名的文件
-                        allFiles.find(f => f.name === filePath + '.md') ||
-                        null;
-                }
-
-                // 4. 如果还是没找到，尝试匹配路径的最后一部分（用于处理嵌套路径）
-                if (!file && filePath.includes('/')) {
-                    const basename = filePath.split('/').pop();
-                    if (basename) {
-                        const allFiles = this.app.vault.getFiles();
-                        const allFolders = this.app.vault.getAllFolders();
-
-                        // 优先匹配文件夹，再匹配文件
-                        file = allFolders.find(f => f.name === basename) ||
-                            allFiles.find(f => f.name === basename) ||
-                            null;
-                    }
-                }
-
-                // 添加找到的文件或文件夹
-                if (file) {
-                    items.push(file);
-                }
+            // 获取对应的 TAbstractFile 对象
+            const items: TAbstractFile[] = [];
+            for (const path of rawPaths) {
+                const file = this.resolveVaultItem(path);
+                if (file && !items.includes(file)) items.push(file);
             }
 
             if (items.length === 0) {
-                this.showNotice(i18n.t.view.noValidFiles, true);
+                if (rawPaths.length > 0) {
+                    this.showNotice(i18n.t.view.noValidFiles, true);
+                }
                 return;
             }
 
-            // 去重，避免重复处理
-            const uniqueItems = Array.from(new Set(items));
+            // 只允许拖拽单个文件或文件夹
+            if (items.length > 1) {
+                this.showNotice('只能选择单个文件或文件夹', true);
+                return;
+            }
 
             // 处理上传
-            await this.handleUploadWithConflictCheck(uniqueItems);
+            await this.handleUploadWithConflictCheck(items);
         } catch (error) {
             this.showNotice('Upload failed: ' + (error as Error).message, true);
         }
+    }
+
+    /**
+     * 将拖拽数据中的路径/URI 解析为 Obsidian 仓库中的文件或文件夹
+     * 兼容尾部斜杠、Windows 反斜杠、前导斜杠、obsidian:// URI 等格式
+     */
+    private resolveVaultItem(rawPath: string): TAbstractFile | null {
+        let filePath = rawPath.trim();
+        if (!filePath) return null;
+
+        // 解析 obsidian:// URI
+        if (filePath.startsWith('obsidian://')) {
+            try {
+                const url = new URL(filePath);
+                const param = url.searchParams.get('file') ?? url.searchParams.get('path');
+                if (param) {
+                    filePath = this.safeDecodeURIComponent(param);
+                }
+            } catch {
+                // 忽略解析错误
+            }
+        }
+
+        const candidates = new Set<string>();
+        const addCandidate = (value: string): void => {
+            if (value) candidates.add(value);
+        };
+
+        const normalize = (value: string): string => value
+            .replace(/\\/g, '/')
+            .replace(/^\.\/+/, '')
+            .replace(/^\/+/, '')
+            .replace(/\/+$/, '')
+            .replace(/\/{2,}/g, '/');
+
+        addCandidate(normalize(filePath));
+        // 处理 URL 编码过的路径
+        if (filePath.includes('%')) {
+            addCandidate(normalize(this.safeDecodeURIComponent(filePath)));
+        }
+
+        for (const candidate of candidates) {
+            if (!candidate) continue;
+
+            // 1. 直接按路径匹配
+            let file = this.app.vault.getAbstractFileByPath(candidate);
+
+            // 2. md 文件省略扩展名的特殊情况
+            if (!file && !candidate.includes('.')) {
+                file = this.app.vault.getAbstractFileByPath(candidate + '.md');
+            }
+            if (file) return file;
+
+            // 3. 遍历仓库文件/文件夹精确匹配路径
+            const allFiles = this.app.vault.getFiles();
+            const allFolders = this.app.vault.getAllFolders();
+
+            file = allFiles.find(f => normalize(f.path) === candidate)
+                ?? allFolders.find(f => normalize(f.path) === candidate)
+                ?? allFiles.find(f => normalize(f.path) === candidate + '.md')
+                ?? null;
+            if (file) return file;
+
+            // 4. 只有文件名/文件夹名时匹配
+            file = allFolders.find(f => f.name === candidate)
+                ?? allFiles.find(f => f.name === candidate)
+                ?? allFiles.find(f => f.name === candidate + '.md')
+                ?? null;
+            if (file) return file;
+
+            // 5. 嵌套路径只取最后一段匹配
+            const basename = candidate.split('/').pop();
+            if (basename && basename !== candidate) {
+                file = allFolders.find(f => f.name === basename)
+                    ?? allFiles.find(f => f.name === basename)
+                    ?? allFiles.find(f => f.name === basename + '.md')
+                    ?? null;
+                if (file) return file;
+            }
+        }
+
+        return null;
+    }
+
+    private safeDecodeURIComponent(value: string): string {
+        try {
+            return decodeURIComponent(value);
+        } catch {
+            return value;
+        }
+    }
+
+    /**
+     * 处理操作系统外部拖入的文件/文件夹
+     */
+    private async handleExternalDrop(dataTransfer: DataTransfer): Promise<void> {
+        const server = this.plugin.getCurrentServer();
+        if (!server) {
+            this.showNotice(i18n.t.view.selectServer, true);
+            return;
+        }
+
+        let items: ExternalUploadItem[];
+        try {
+            items = await this.collectExternalItems(dataTransfer);
+        } catch {
+            this.showNotice(i18n.t.contextMenu.uploadFailed, true);
+            return;
+        }
+
+        if (items.length === 0) {
+            this.showNotice(i18n.t.view.noValidFiles, true);
+            return;
+        }
+
+        const ready = await this.explorerService.ensureInitialized();
+        if (!ready) {
+            this.showNotice(i18n.t.view.connectionFailed, true);
+            return;
+        }
+
+        const currentPath = this.explorerService.getCurrentRemotePath();
+        let conflictName: string | null = null;
+        for (const item of items) {
+            if (await this.explorerService.checkRemotePathExists(`${currentPath}/${item.name}`)) {
+                conflictName = item.name;
+                break;
+            }
+        }
+
+        if (conflictName) {
+            const choice = await this.showUploadConflictModal(conflictName);
+            if (choice === 'cancel') return;
+            await this.explorerService.uploadExternalItems(items, choice);
+        } else {
+            await this.explorerService.uploadExternalItems(items, 'overwrite');
+        }
+    }
+
+    /**
+     * 收集操作系统拖入的文件/文件夹（支持递归读取文件夹）
+     */
+    private async collectExternalItems(dataTransfer: DataTransfer): Promise<ExternalUploadItem[]> {
+        // 必须在事件同步阶段获取 entry 和 files，异步后 DataTransfer 可能失效
+        const entries: FileSystemEntry[] = [];
+        for (const item of Array.from(dataTransfer.items ?? [])) {
+            if (item.kind !== 'file') continue;
+            const entry = typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null;
+            if (entry) entries.push(entry);
+        }
+        const fallbackFiles = Array.from(dataTransfer.files ?? []);
+
+        const items: ExternalUploadItem[] = [];
+        for (const entry of entries) {
+            const collected = await this.readExternalEntry(entry);
+            if (collected) items.push(collected);
+        }
+
+        if (items.length === 0) {
+            for (const file of fallbackFiles) {
+                items.push({kind: 'file', name: file.name, file});
+            }
+        }
+
+        return items;
+    }
+
+    private async readExternalEntry(entry: FileSystemEntry): Promise<ExternalUploadItem | null> {
+        if (entry.isFile) {
+            const fileEntry = entry as FileSystemFileEntry;
+            const file = await new Promise<File>((resolve, reject) => {
+                fileEntry.file(resolve, reject);
+            });
+            return {kind: 'file', name: entry.name || file.name, file};
+        }
+
+        if (entry.isDirectory) {
+            const dirEntry = entry as FileSystemDirectoryEntry;
+            const reader = dirEntry.createReader();
+            const children: ExternalUploadItem[] = [];
+
+            while (true) {
+                const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
+                    reader.readEntries(resolve, reject);
+                });
+                if (batch.length === 0) break;
+
+                for (const childEntry of batch) {
+                    try {
+                        const child = await this.readExternalEntry(childEntry);
+                        if (child) children.push(child);
+                    } catch {
+                        // 忽略无法读取的子项
+                    }
+                }
+            }
+
+            return {kind: 'folder', name: entry.name, children};
+        }
+
+        return null;
     }
 
     /**
@@ -1008,12 +1164,9 @@ export class WebDAVExplorerView extends View {
             }
 
             // 确保客户端已初始化
-            if (!this.explorerService['client']) {
-                const success = await this.explorerService.initializeClient();
-                if (!success) {
-                    this.showNotice(i18n.t.view.connectionFailed, true);
-                    return;
-                }
+            if (!(await this.explorerService.ensureInitialized())) {
+                this.showNotice(i18n.t.view.connectionFailed, true);
+                return;
             }
 
             // 优化：如果同时包含文件夹及其子文件，只上传文件夹

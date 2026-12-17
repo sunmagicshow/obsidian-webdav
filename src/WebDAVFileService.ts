@@ -1,6 +1,6 @@
 import {App, Notice, TAbstractFile, TFile, TFolder} from 'obsidian';
 import {FileStat} from 'webdav';
-import {WebDAVServer} from './types';
+import {ExternalUploadFolder, WebDAVServer} from './types';
 import {WebDAVClient} from './WebDAVClient';
 import {i18n} from "./i18n";
 import {SUPPORTED_TEXT_EXTS, SUPPORTED_BINARY_EXTS, ICON_MAP} from './constants';
@@ -301,6 +301,61 @@ export class WebDAVFileService {
                 await this.uploadFile(child, remoteFilePath, client, mode);
             } else if (child instanceof TFolder) {
                 await this.uploadFolder(child, targetFolderPath, client, mode);
+            }
+        }
+    }
+
+    /**
+     * 上传操作系统拖入的单个文件到WebDAV
+     */
+    async uploadExternalFile(
+        file: File,
+        remotePath: string,
+        client: WebDAVClient,
+        mode: 'overwrite' | 'rename'
+    ): Promise<void> {
+        let targetPath = remotePath;
+
+        if (mode === 'rename') {
+            targetPath = await this.getUniqueRemotePath(remotePath, client);
+        }
+
+        const content = await file.arrayBuffer();
+        await client.uploadFile(targetPath, content);
+    }
+
+    /**
+     * 上传操作系统拖入的文件夹到WebDAV
+     */
+    async uploadExternalFolder(
+        folder: ExternalUploadFolder,
+        remoteParentPath: string,
+        client: WebDAVClient,
+        mode: 'overwrite' | 'rename'
+    ): Promise<void> {
+        let targetFolderPath = `${remoteParentPath}/${folder.name}`;
+
+        if (mode === 'rename') {
+            targetFolderPath = await this.getUniqueRemoteFolderPath(targetFolderPath, client);
+        } else if (mode === 'overwrite') {
+            try {
+                await client.deleteFile(targetFolderPath);
+            } catch {
+                // 文件夹可能不存在，忽略错误
+            }
+        }
+
+        try {
+            await client.createDirectory(targetFolderPath);
+        } catch {
+            // 文件夹可能已存在，继续
+        }
+
+        for (const child of folder.children) {
+            if (child.kind === 'file') {
+                await this.uploadExternalFile(child.file, `${targetFolderPath}/${child.name}`, client, mode);
+            } else {
+                await this.uploadExternalFolder(child, targetFolderPath, client, mode);
             }
         }
     }
