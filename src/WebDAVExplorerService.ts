@@ -125,6 +125,32 @@ export class WebDAVExplorerService {
         }
     }
 
+    public async createRemoteFolder(name: string): Promise<boolean> {
+        if (!this.client && !(await this.initializeClient())) {
+            this.onNotice(i18n.t.view.connectionFailed, true);
+            return false;
+        }
+        if (!this.client || !this.currentServer) {
+            this.onNotice(i18n.t.contextMenu.connectionError, true);
+            return false;
+        }
+        const basePath = this.currentPath.replace(/\/+$/, '');
+        const remotePath = `${basePath}/${name}`;
+        try {
+            if (await this.fileService.checkRemotePathExists(remotePath, this.client)) {
+                this.onNotice(i18n.t.view.folderExists.replace('{name}', name), true);
+                return false;
+            }
+            await this.client.createDirectory(remotePath);
+            await this.listDirectory(this.currentPath);
+            this.onNotice(i18n.t.view.newFolderSuccess, false);
+            return true;
+        } catch (error) {
+            this.onNotice(`${i18n.t.view.newFolderFailed}: ${(error as Error).message}`, true);
+            return false;
+        }
+    }
+
     public async deleteRemoteItem(file: FileStat): Promise<boolean> {
         if (!this.client || !this.currentServer) {
             this.onNotice(i18n.t.contextMenu.connectionError, true);

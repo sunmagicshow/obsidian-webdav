@@ -271,6 +271,11 @@ export class WebDAVExplorerView extends View {
                 icon: 'arrow-up-narrow-wide',
                 label: i18n.t.view.sort,
                 onClick: (evt: MouseEvent) => this.showSortMenu(evt)
+            },
+            {
+                icon: 'folder-plus',
+                label: i18n.t.view.newFolder,
+                onClick: () => this.showNewFolderModal()
             }
         ];
 
@@ -283,14 +288,15 @@ export class WebDAVExplorerView extends View {
 
             button.addClass('clickable-icon');
 
-            // 保存刷新按钮的引用
+            // 保存按钮引用
             if (icon === 'refresh-cw') {
                 this.refreshButton = button;
+            } else if (icon === 'arrow-up-narrow-wide') {
+                this.sortButton = button;
             }
         });
 
-        this.sortButton = container.lastElementChild as HTMLElement;
-        this.sortIconEl = this.sortButton.querySelector('.svg-icon');
+        this.sortIconEl = this.sortButton?.querySelector('.svg-icon') ?? null;
         this.updateSortIcon();
     }
 
@@ -1048,6 +1054,62 @@ export class WebDAVExplorerView extends View {
     }
 
     /**
+     * 显示新建文件夹对话框
+     */
+    private showNewFolderModal(): void {
+        const modal = new Modal(this.app);
+        modal.titleEl.setText(i18n.t.view.newFolder);
+
+        const form = modal.contentEl.createEl('form');
+        form.addClass('webdav-rename-form');
+        form.createEl('p', {text: i18n.t.view.newFolderPrompt});
+
+        const input = form.createEl('input', {
+            type: 'text',
+            placeholder: i18n.t.view.newFolder
+        });
+        input.addClass('webdav-rename-input');
+
+        const submit = async () => {
+            const name = input.value.trim();
+            if (!name) {
+                this.showNotice(i18n.t.view.folderNameRequired, true);
+                return;
+            }
+            if (name === '.' || name === '..' || /[\\/]/.test(name)) {
+                this.showNotice(i18n.t.view.invalidFolderName, true);
+                return;
+            }
+            modal.close();
+            await this.explorerService.createRemoteFolder(name);
+        };
+
+        const buttonContainer = modal.contentEl.createDiv({cls: 'webdav-modal-button-container'});
+        new ButtonComponent(buttonContainer).setButtonText(i18n.t.settings.confirm).onClick(async () => {
+            await submit();
+        });
+        new ButtonComponent(buttonContainer).setButtonText(i18n.t.settings.cancel).onClick(() => {
+            modal.close();
+        });
+
+        form.addEventListener('submit', (evt) => {
+            evt.preventDefault();
+            void submit();
+        });
+        input.addEventListener('keydown', (evt) => {
+            if (evt.key === 'Enter') {
+                evt.preventDefault();
+                void submit();
+            } else if (evt.key === 'Escape') {
+                modal.close();
+            }
+        });
+
+        modal.open();
+        input.focus();
+    }
+
+    /**
      * 显示重命名对话框
      */
     private async showRenameModal(file: FileStat): Promise<void> {
@@ -1474,8 +1536,10 @@ export class WebDAVExplorerView extends View {
         setIcon(this.sortIconEl, iconName);
 
         if (this.sortButton) {
+            const currentOption = this.getSortOptions()
+                .find(option => option.field === currentSort.field && option.order === currentSort.order);
             this.sortButton.setAttribute('aria-label',
-                `${i18n.t.view.sort}: ${currentSort.field}, ${currentSort.order}`);
+                `${i18n.t.view.sort}: ${currentOption?.title ?? ''}`);
         }
     }
 

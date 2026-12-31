@@ -78,6 +78,13 @@ export interface LangPack {
         rootDirectory: string;
         loading: string;
         refresh: string;
+        newFolder: string;
+        newFolderPrompt: string;
+        folderNameRequired: string;
+        invalidFolderName: string;
+        folderExists: string;
+        newFolderSuccess: string;
+        newFolderFailed: string;
         sort: string;
         sortByNameAsc: string;
         sortByNameDesc: string;
@@ -214,6 +221,13 @@ const zh: LangPack = {
         rootDirectory: '首页',
         loading: '加载中...',
         refresh: '刷新',
+        newFolder: '新建文件夹',
+        newFolderPrompt: '请输入文件夹名称：',
+        folderNameRequired: '文件夹名称不能为空',
+        invalidFolderName: '文件夹名称不能包含 / 或 \\',
+        folderExists: '文件夹「{name}」已存在',
+        newFolderSuccess: '文件夹创建成功',
+        newFolderFailed: '创建文件夹失败',
         sort: '排序',
         sortByNameAsc: '名称（A-Z）',
         sortByNameDesc: '名称（Z-A）',
@@ -349,6 +363,13 @@ const en: LangPack = {
         rootDirectory: 'Home',
         loading: 'Loading...',
         refresh: 'Refresh',
+        newFolder: 'New folder',
+        newFolderPrompt: 'Enter folder name:',
+        folderNameRequired: 'Folder name cannot be empty',
+        invalidFolderName: 'Folder name cannot contain / or \\',
+        folderExists: 'Folder "{name}" already exists',
+        newFolderSuccess: 'Folder created',
+        newFolderFailed: 'Failed to create folder',
         sort: 'Sort',
         sortByNameAsc: 'Name (A-Z)',
         sortByNameDesc: 'Name (Z-A)',
